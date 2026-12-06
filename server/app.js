@@ -2,9 +2,9 @@ const express = require('express');
 const helmet = require('helmet');
 const rateLimit = require('express-rate-limit');
 const { trustProxy } = require('./config');
-const { connectDB } = require('./db');
+const { connectDB, describeDbError } = require('./db');
 const { requireAuth, requireCsrfHeader } = require('./middleware/auth');
-const { asyncHandler, notFound, errorHandler } = require('./middleware/errors');
+const { HttpError, asyncHandler, notFound, errorHandler } = require('./middleware/errors');
 
 const app = express();
 
@@ -28,8 +28,7 @@ app.get(
       res.json({ ok: true, db: 'up' });
     } catch (err) {
       console.error('health check: database unreachable', err);
-      const reason = err.message === 'MONGODB_URI is not set' ? err.message : err.name;
-      res.status(503).json({ ok: false, db: 'down', reason });
+      res.status(503).json({ ok: false, db: 'down', reason: describeDbError(err) });
     }
   })
 );
@@ -47,7 +46,12 @@ app.use(
 );
 
 const withDb = asyncHandler(async (req, res, next) => {
-  await connectDB();
+  try {
+    await connectDB();
+  } catch (err) {
+    console.error('database unavailable:', describeDbError(err));
+    throw new HttpError(503, 'The service is temporarily unavailable. Please try again shortly.');
+  }
   next();
 });
 

@@ -24,4 +24,21 @@ function connectDB() {
   return pending;
 }
 
-module.exports = { connectDB };
+// Plain-language cause for a failed connection. Safe to expose: it never
+// includes the URI, host name or credentials.
+function describeDbError(err) {
+  if (err.message === 'MONGODB_URI is not set') return 'MONGODB_URI is not set';
+  if (err.name === 'MongoParseError') return 'MONGODB_URI is malformed';
+  if (err.syscall === 'querySrv' || err.code === 'ENOTFOUND' || err.code === 'ENODATA') {
+    return 'The host in MONGODB_URI could not be found (check the cluster address)';
+  }
+  if (err.code === 18 || err.code === 8000 || /auth/i.test(err.message || '')) {
+    return 'MongoDB rejected the username or password in MONGODB_URI';
+  }
+  if (err.name === 'MongooseServerSelectionError') {
+    return 'Could not reach the cluster (Atlas Network Access must allow connections from Vercel, e.g. 0.0.0.0/0)';
+  }
+  return `Connection failed (${err.name || 'Error'}${err.code ? `, ${err.code}` : ''})`;
+}
+
+module.exports = { connectDB, describeDbError };
