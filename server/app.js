@@ -19,7 +19,19 @@ app.use('/api', (req, res, next) => {
   next();
 });
 
-app.get('/api/health', (req, res) => res.json({ ok: true }));
+app.get(
+  '/api/health',
+  asyncHandler(async (req, res) => {
+    try {
+      await connectDB();
+      res.json({ ok: true, db: 'up' });
+    } catch (err) {
+      console.error('health check: database unreachable', err);
+      const reason = err.message === 'MONGODB_URI is not set' ? err.message : err.name;
+      res.status(503).json({ ok: false, db: 'down', reason });
+    }
+  })
+);
 
 const authLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,

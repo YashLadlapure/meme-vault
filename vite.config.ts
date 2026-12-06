@@ -10,7 +10,9 @@ export default defineConfig({
     outDir: 'dist',
     rollupOptions: {
       output: {
-        manualChunks: { vendor: ['react', 'react-dom', 'react-router-dom'] },
+        manualChunks(id) {
+          if (id.includes('node_modules')) return 'vendor';
+        },
       },
     },
   },
