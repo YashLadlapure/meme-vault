@@ -50,17 +50,24 @@ function endSession(res) {
   res.clearCookie(COOKIE_NAME, cookieOptions);
 }
 
-function requireAuth(req, res, next) {
+function verifySession(req) {
   const token = readCookie(req, COOKIE_NAME);
-  if (!token) return next(new HttpError(401, 'Sign in to continue'));
+  if (!token) return null;
   try {
-    const payload = jwt.verify(token, jwtSecret, { algorithms: ['HS256'], issuer: ISSUER });
-    req.userId = payload.sub;
-    next();
+    return jwt.verify(token, jwtSecret, { algorithms: ['HS256'], issuer: ISSUER }).sub;
   } catch {
-    endSession(res);
-    next(new HttpError(401, 'Your session has expired'));
+    return undefined;
   }
+}
+
+function requireAuth(req, res, next) {
+  const userId = verifySession(req);
+  if (userId) {
+    req.userId = userId;
+    return next();
+  }
+  if (userId === undefined) endSession(res);
+  next(new HttpError(401, userId === undefined ? 'Your session has expired' : 'Sign in to continue'));
 }
 
 // SameSite=Strict already keeps the cookie off cross-site requests. Requiring a
@@ -76,4 +83,4 @@ function requireCsrfHeader(req, res, next) {
   next();
 }
 
-module.exports = { startSession, endSession, requireAuth, requireCsrfHeader };
+module.exports = { startSession, endSession, requireAuth, requireCsrfHeader, verifySession };

@@ -77,7 +77,7 @@ async function request<T>(path: string, opts: RequestOptions = {}): Promise<T> {
 
 export const api = {
   auth: {
-    me: (signal?: AbortSignal) => request<{ user: User }>('/auth/me', { signal }),
+    me: (signal?: AbortSignal) => request<{ user: User | null }>('/auth/me', { signal }),
     login: (email: string, password: string) =>
       request<{ user: User }>('/auth/login', { method: 'POST', json: { email, password } }),
     register: (username: string, email: string, password: string) =>

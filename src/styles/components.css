@@ -325,6 +325,7 @@ input[aria-invalid='true'] {
 .bento {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
+  grid-auto-flow: dense;
   gap: 16px;
 }
 

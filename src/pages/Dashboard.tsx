@@ -15,6 +15,8 @@ export default function Dashboard() {
   const [pendingDelete, setPendingDelete] = useState<Folder | null>(null);
 
   const totalMemes = folders.reduce((sum, f) => sum + f.memeCount, 0);
+  // the fullest folder gets the large tile
+  const featured = folders.reduce<Folder | null>((best, f) => (f.memeCount > (best?.memeCount ?? 0) ? f : best), null);
 
   return (
     <>
@@ -73,11 +75,11 @@ export default function Dashboard() {
           </div>
 
           {folders.map((folder, i) => (
-            <article key={folder._id} className={`folder-card ${i === 0 ? 'is-featured' : ''}`}>
+            <article key={folder._id} className={`folder-card ${folder._id === featured?._id ? 'is-featured' : ''}`}>
               <Link to={`/folder/${folder._id}`} className="folder-link">
                 <div className="folder-cover" style={{ '--folder': folder.color } as React.CSSProperties}>
                   {folder.cover ? (
-                    <LazyImage src={folder.cover} alt="" width={i === 0 ? 800 : 480} fit="cover" eager={i < 3} />
+                    <LazyImage src={folder.cover} alt="" width={folder._id === featured?._id ? 800 : 480} fit="cover" eager={i < 3} />
                   ) : (
                     <FolderIcon width={34} height={34} />
                   )}

@@ -51,11 +51,16 @@ export default function FolderPage() {
   // a search result links here with ?meme=<id>
   const linkedMeme = params.get('meme');
   useEffect(() => {
-    if (linkedMeme && memes.some((m) => m._id === linkedMeme)) {
+    if (!linkedMeme || status !== 'ready' || loadingMore) return;
+    if (memes.some((m) => m._id === linkedMeme)) {
       setOpenId(linkedMeme);
       setParams({}, { replace: true });
+    } else if (hasMore) {
+      void loadMore();
+    } else {
+      setParams({}, { replace: true });
     }
-  }, [linkedMeme, memes, setParams]);
+  }, [linkedMeme, memes, status, hasMore, loadingMore]);
 
   const loadMore = async () => {
     setLoadingMore(true);

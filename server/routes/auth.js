@@ -3,7 +3,7 @@ const bcrypt = require('bcryptjs');
 const rateLimit = require('express-rate-limit');
 const { z } = require('zod');
 const { User } = require('../models');
-const { startSession, endSession, requireAuth } = require('../middleware/auth');
+const { startSession, endSession, verifySession } = require('../middleware/auth');
 const { HttpError, asyncHandler } = require('../middleware/errors');
 
 const router = express.Router();
@@ -80,14 +80,16 @@ router.post(
   })
 );
 
+// Answers 200 with `user: null` when signed out, so loading the app while
+// logged out doesn't show up as a failed request in the browser console.
 router.get(
   '/me',
-  requireAuth,
   asyncHandler(async (req, res) => {
-    const user = await User.findById(req.userId).lean();
+    const userId = verifySession(req);
+    const user = userId ? await User.findById(userId).lean() : null;
     if (!user) {
-      endSession(res);
-      throw new HttpError(401, 'Sign in to continue');
+      if (userId !== null) endSession(res);
+      return res.json({ user: null });
     }
     res.json({ user: publicUser(user) });
   })
