@@ -1,6 +1,11 @@
 const mongoose = require('mongoose');
 const { mongoUri } = require('./config');
 
+// Anything shaped like { $ne: ... } inside a query value is wrapped as a
+// literal instead of being run as an operator.
+mongoose.set('sanitizeFilter', true);
+mongoose.set('strictQuery', true);
+
 // Serverless instances are reused between invocations, so keep one pending
 // connection around instead of reconnecting on every request.
 let pending = null;

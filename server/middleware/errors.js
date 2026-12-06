@@ -27,8 +27,7 @@ function errorHandler(err, req, res, next) {
   }
 
   if (err instanceof multer.MulterError) {
-    const message =
-      err.code === 'LIMIT_FILE_SIZE' ? 'Image is larger than 4 MB' : 'Upload failed';
+    const message = err.code === 'LIMIT_FILE_SIZE' ? 'Image is larger than 4 MB' : 'Upload failed';
     return res.status(400).json({ message });
   }
 
@@ -38,6 +37,14 @@ function errorHandler(err, req, res, next) {
 
   if (err instanceof HttpError) {
     return res.status(err.status).json({ message: err.message });
+  }
+
+  // body-parser errors (malformed JSON, payload too large)
+  if (err && err.type === 'entity.parse.failed') {
+    return res.status(400).json({ message: 'Malformed request body' });
+  }
+  if (err && err.type === 'entity.too.large') {
+    return res.status(413).json({ message: 'Request body is too large' });
   }
 
   console.error(err);

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { blurHash, thumb } from '../lib/image';
+import { blurHash, cssUrl, thumb } from '../lib/image';
 
 interface LazyImageProps {
   src: string;
@@ -20,7 +20,7 @@ export function LazyImage({ src, alt, width, naturalWidth, naturalHeight, fit = 
   return (
     <div
       className={`lazy-img lazy-${fit} ${loaded ? 'is-loaded' : ''}`}
-      style={{ backgroundImage: `url("${blurHash(src)}")`, aspectRatio: fit === 'natural' ? ratio : undefined }}
+      style={{ backgroundImage: `url("${cssUrl(blurHash(src))}")`, aspectRatio: fit === 'natural' ? ratio : undefined }}
     >
       <img
         src={thumb(src, width)}

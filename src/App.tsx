@@ -10,7 +10,8 @@ const FolderPage = lazy(() => import('./pages/FolderPage'));
 const NotFound = lazy(() => import('./pages/NotFound'));
 
 function RequireAuth() {
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, status } = useAuth();
+  if (status === 'loading') return <div className="boot" aria-busy="true" />;
   if (!isAuthenticated) return <Navigate to="/login" replace />;
   return (
     <VaultProvider>

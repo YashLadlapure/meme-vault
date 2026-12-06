@@ -35,3 +35,12 @@ out/
 # OS
 Thumbs.db
 .DS_Store
+
+.vercel
+*.pem
+*.key
+*.log
+coverage/
+.env.*
+!.env.example
+.DS_Store

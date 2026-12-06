@@ -11,4 +11,7 @@ export const thumb = (url: string, width: number) =>
 
 export const blurHash = (url: string) => transform(url, 'w_24,q_30,e_blur:300,f_auto');
 
+// For use inside CSS url("..."): keeps a stray quote, backslash or newline from ending the string early.
+export const cssUrl = (url: string) => url.replace(/["\\\r\n]/g, encodeURIComponent);
+
 export const downloadUrl = (url: string) => transform(url, 'fl_attachment');

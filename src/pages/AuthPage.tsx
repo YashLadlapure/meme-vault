@@ -30,6 +30,9 @@ export default function AuthPage({ mode }: { mode: Mode }) {
     if (!EMAIL.test(form.email.trim())) next.email = 'Enter a valid email address';
     if (!form.password) next.password = 'Enter a password';
     else if (isRegister && form.password.length < 8) next.password = 'Use at least 8 characters';
+    if (isRegister && form.username.trim() && !/^[A-Za-z0-9_.-]+$/.test(form.username.trim())) {
+      next.username = 'Letters, numbers, dots, dashes and underscores only';
+    }
     return next;
   };
 
@@ -44,7 +47,7 @@ export default function AuthPage({ mode }: { mode: Mode }) {
       const session = isRegister
         ? await api.auth.register(form.username.trim(), form.email.trim(), form.password)
         : await api.auth.login(form.email.trim(), form.password);
-      signIn(session);
+      signIn(session.user);
     } catch (err) {
       if (err instanceof ApiError && Object.keys(err.fieldErrors).length) setErrors(err.fieldErrors);
       else setFormError((err as Error).message);

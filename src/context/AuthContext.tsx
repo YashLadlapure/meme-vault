@@ -1,57 +1,62 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { TOKEN_KEY, setUnauthorizedHandler } from '../lib/api';
-import type { AuthResponse, User } from '../types';
+import { api, setUnauthorizedHandler } from '../lib/api';
+import type { User } from '../types';
 import { useToast } from './ToastContext';
 
 interface AuthState {
-  token: string | null;
   user: User | null;
+  // 'loading' until the first /auth/me answer, so protected pages don't flash a redirect
+  status: 'loading' | 'ready';
   isAuthenticated: boolean;
-  signIn: (session: AuthResponse) => void;
-  signOut: () => void;
+  signIn: (user: User) => void;
+  signOut: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthState | null>(null);
-const USER_KEY = 'user';
-
-function readUser(): User | null {
-  try {
-    const raw = localStorage.getItem(USER_KEY);
-    return raw ? (JSON.parse(raw) as User) : null;
-  } catch {
-    return null;
-  }
-}
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const toast = useToast();
-  const [token, setToken] = useState(() => localStorage.getItem(TOKEN_KEY));
-  const [user, setUser] = useState<User | null>(readUser);
+  const [user, setUser] = useState<User | null>(null);
+  const [status, setStatus] = useState<AuthState['status']>('loading');
 
-  const signIn = useCallback((session: AuthResponse) => {
-    localStorage.setItem(TOKEN_KEY, session.token);
-    localStorage.setItem(USER_KEY, JSON.stringify(session.user));
-    setToken(session.token);
-    setUser(session.user);
-  }, []);
+  useEffect(() => {
+    // earlier versions kept the session token in localStorage
+    localStorage.removeItem('token');
+    localStorage.removeItem('user');
 
-  const signOut = useCallback(() => {
-    localStorage.removeItem(TOKEN_KEY);
-    localStorage.removeItem(USER_KEY);
-    setToken(null);
-    setUser(null);
+    const ctrl = new AbortController();
+    api.auth
+      .me(ctrl.signal)
+      .then((res) => setUser(res.user))
+      .catch(() => setUser(null))
+      .finally(() => {
+        if (!ctrl.signal.aborted) setStatus('ready');
+      });
+    return () => ctrl.abort();
   }, []);
 
   useEffect(() => {
     setUnauthorizedHandler(() => {
-      signOut();
-      toast.info('Your session ended. Sign in again to continue.');
+      setUser((current) => {
+        if (current) toast.info('Your session ended. Sign in again to continue.');
+        return null;
+      });
     });
-  }, [signOut, toast]);
+  }, [toast]);
+
+  const signIn = useCallback((next: User) => setUser(next), []);
+
+  const signOut = useCallback(async () => {
+    try {
+      await api.auth.logout();
+    } finally {
+      setUser(null);
+    }
+  }, []);
 
   const value = useMemo(
-    () => ({ token, user, isAuthenticated: Boolean(token), signIn, signOut }),
-    [token, user, signIn, signOut]
+    () => ({ user, status, isAuthenticated: user !== null, signIn, signOut }),
+    [user, status, signIn, signOut]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

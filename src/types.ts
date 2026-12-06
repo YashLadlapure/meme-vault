@@ -34,8 +34,3 @@ export interface MemePage {
   page: number;
   hasMore: boolean;
 }
-
-export interface AuthResponse {
-  token: string;
-  user: User;
-}

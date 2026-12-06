@@ -51,7 +51,7 @@ src/
 
 A few decisions worth explaining:
 
-- **One API client.** Every request goes through `src/lib/api.ts`. It attaches the token, turns failures into a typed `ApiError` (with per-field messages from the server), and signs the user out on a 401.
+- **One API client.** Every request goes through `src/lib/api.ts`. It turns failures into a typed `ApiError` (with per-field messages from the server) and drops the session on a 401. The session itself is an httpOnly cookie, so no script can read it.
 - **Vault context owns dialogs.** The palette, upload and new-folder dialogs are opened from the nav, the dashboard, keyboard shortcuts and the palette itself, so their state lives in one provider instead of being threaded through props.
 - **Ownership is checked before side effects.** The upload route confirms the folder belongs to the caller before the file is sent to Cloudinary, and removes the asset again if saving the record fails. Deleting a folder deletes its Cloudinary assets too.
 - **Errors have one shape.** The server always answers `{ message, fieldErrors? }` and never leaks internals in production.
@@ -92,18 +92,19 @@ npm run build
 | Variable | Purpose |
 |---|---|
 | `MONGODB_URI` | Mongo connection string |
-| `JWT_SECRET` | Signing key, 16+ characters. The server will not start without it |
+| `JWT_SECRET` | Signing key, 16+ characters (`openssl rand -base64 48`). The server will not start without it |
 | `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` | Image storage |
-| `ALLOWED_ORIGINS` | Comma separated, only needed if the client is hosted on a different origin |
 
 ## API
 
-All routes except auth need `Authorization: Bearer <token>`.
+Sessions use an httpOnly cookie set by `/api/auth/login` and `/api/auth/register`. Anything other than GET must also send `X-Requested-With: fetch`.
 
 | Method | Path | Notes |
 |---|---|---|
 | POST | `/api/auth/register` | username, email, password (8+) |
 | POST | `/api/auth/login` | |
+| GET | `/api/auth/me` | current user, 401 if signed out |
+| POST | `/api/auth/logout` | clears the cookie |
 | GET | `/api/folders` | includes `memeCount` and `cover` |
 | POST | `/api/folders` | name, description, colour |
 | DELETE | `/api/folders/:id` | removes memes and their images |
@@ -116,10 +117,14 @@ All routes except auth need `Authorization: Bearer <token>`.
 
 The repo is set up for Vercel: `vercel.json` sends `/api/*` to the serverless function and everything else to the SPA. Add the environment variables above in the project settings.
 
+## Security
+
+The short version is in [SECURITY.md](SECURITY.md). Highlights: cookie sessions with a CSRF guard, Zod validation on every route, per-user scoping on every query, signature-checked uploads, rate limits, a strict CSP, and `npm audit` in CI.
+
 ## Known limitations
 
-- The session token lives in `localStorage`. Moving it to an httpOnly cookie would be the next security step.
-- The login rate limiter keeps its counters in memory, so on serverless it is per instance. A shared store such as Redis would make it exact.
+- The rate limiter keeps its counters in memory, so on serverless it is per instance. A shared store such as Redis would make it exact.
+- Sessions last seven days and can't be revoked individually. Rotating `JWT_SECRET` signs everyone out.
 - Search matches titles only.
 
 ## License

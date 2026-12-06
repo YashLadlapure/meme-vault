@@ -1,18 +1,28 @@
 const express = require('express');
 const multer = require('multer');
+const rateLimit = require('express-rate-limit');
 const { z } = require('zod');
+const { detectImageType } = require('../lib/imageType');
 const { Folder, Meme } = require('../models');
 const { uploadBuffer, destroyAsset } = require('../cloudinary');
 const { HttpError, asyncHandler } = require('../middleware/errors');
 
 const router = express.Router();
 
+const uploadLimiter = rateLimit({
+  windowMs: 10 * 60 * 1000,
+  limit: 40,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { message: 'Too many uploads. Try again in a few minutes.' },
+});
+
 const MAX_BYTES = 4 * 1024 * 1024;
 const ALLOWED_TYPES = ['image/jpeg', 'image/png', 'image/gif', 'image/webp'];
 
 const upload = multer({
   storage: multer.memoryStorage(),
-  limits: { fileSize: MAX_BYTES, files: 1 },
+  limits: { fileSize: MAX_BYTES, files: 1, fields: 4, fieldSize: 2048, parts: 6 },
   fileFilter: (req, file, cb) => {
     if (ALLOWED_TYPES.includes(file.mimetype)) return cb(null, true);
     cb(new HttpError(400, 'Only JPG, PNG, GIF and WebP images are supported'));
@@ -66,7 +76,7 @@ router.get(
     const { q } = searchQuery.parse(req.query);
     const memes = await Meme.find({
       userId: req.userId,
-      title: { $regex: escapeRegex(q), $options: 'i' },
+      title: new RegExp(escapeRegex(q), 'i'),
     })
       .sort({ createdAt: -1 })
       .limit(8)
@@ -77,9 +87,13 @@ router.get(
 
 router.post(
   '/memes',
+  uploadLimiter,
   upload.single('image'),
   asyncHandler(async (req, res) => {
     if (!req.file) throw new HttpError(400, 'Choose an image to upload');
+    if (!detectImageType(req.file.buffer)) {
+      throw new HttpError(400, 'That file is not a valid JPG, PNG, GIF or WebP image');
+    }
     const body = uploadBody.parse(req.body);
 
     // check ownership before anything is sent to Cloudinary

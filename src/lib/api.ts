@@ -1,7 +1,7 @@
-import type { AuthResponse, Folder, Meme, MemePage } from '../types';
+import type { Folder, Meme, MemePage, User } from '../types';
 
-const BASE = (import.meta.env.VITE_API_URL as string | undefined) ?? '/api';
-export const TOKEN_KEY = 'token';
+// Same-origin only. The session lives in an httpOnly cookie the browser attaches itself.
+const BASE = '/api';
 
 export class ApiError extends Error {
   constructor(
@@ -32,9 +32,8 @@ interface ErrorBody {
 }
 
 async function request<T>(path: string, opts: RequestOptions = {}): Promise<T> {
-  const headers: Record<string, string> = {};
-  const token = localStorage.getItem(TOKEN_KEY);
-  if (token) headers.Authorization = `Bearer ${token}`;
+  // the server rejects state-changing requests that lack this header (CSRF guard)
+  const headers: Record<string, string> = { 'X-Requested-With': 'fetch' };
 
   let body: BodyInit | undefined;
   if (opts.json !== undefined) {
@@ -50,6 +49,7 @@ async function request<T>(path: string, opts: RequestOptions = {}): Promise<T> {
       method: opts.method ?? 'GET',
       headers,
       body,
+      credentials: 'same-origin',
       signal: opts.signal,
     });
   } catch (err) {
@@ -69,7 +69,7 @@ async function request<T>(path: string, opts: RequestOptions = {}): Promise<T> {
 
   if (!res.ok) {
     const err = data as ErrorBody;
-    if (res.status === 401 && token) handleUnauthorized();
+    if (res.status === 401 && !path.startsWith('/auth/')) handleUnauthorized();
     throw new ApiError(err.message ?? `Request failed (${res.status})`, res.status, err.fieldErrors);
   }
   return data as T;
@@ -77,13 +77,15 @@ async function request<T>(path: string, opts: RequestOptions = {}): Promise<T> {
 
 export const api = {
   auth: {
+    me: (signal?: AbortSignal) => request<{ user: User }>('/auth/me', { signal }),
     login: (email: string, password: string) =>
-      request<AuthResponse>('/auth/login', { method: 'POST', json: { email, password } }),
+      request<{ user: User }>('/auth/login', { method: 'POST', json: { email, password } }),
     register: (username: string, email: string, password: string) =>
-      request<AuthResponse>('/auth/register', {
+      request<{ user: User }>('/auth/register', {
         method: 'POST',
         json: { username, email, password },
       }),
+    logout: () => request<{ ok: true }>('/auth/logout', { method: 'POST' }),
   },
   folders: {
     list: (signal?: AbortSignal) => request<{ folders: Folder[] }>('/folders', { signal }),

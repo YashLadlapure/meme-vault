@@ -42,7 +42,7 @@ export function AppShell() {
             >
               {theme === 'dark' ? <SunIcon /> : <MoonIcon />}
             </button>
-            <button type="button" className="icon-btn neu" onClick={signOut} aria-label={`Sign out ${user?.username ?? ''}`}>
+            <button type="button" className="icon-btn neu" onClick={() => void signOut()} aria-label={`Sign out ${user?.username ?? ''}`}>
               <SignOutIcon />
             </button>
           </div>

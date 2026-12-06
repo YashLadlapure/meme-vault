@@ -20,3 +20,10 @@ describe('image helpers', () => {
     expect(thumb(other, 100)).toBe(other);
   });
 });
+
+describe('cssUrl', () => {
+  it('encodes characters that could break out of a css string', async () => {
+    const { cssUrl } = await import('./image');
+    expect(cssUrl(String.raw`https://x.test/a"b\c`)).toBe('https://x.test/a%22b%5Cc');
+  });
+});
